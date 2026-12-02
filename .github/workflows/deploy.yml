@@ -78,13 +78,14 @@ jobs:
           MAVEN_USERNAME: ${{ secrets.BUILD_USERNAME }}
           MAVEN_PASSWORD: ${{ secrets.BUILD_PASSWORD }}
 
-      - name: Build Changelog
-        id: changelog
-        uses: ardalanamini/auto-changelog@v5
-        with:
-          default-commit-type: New Features
-          github-token: ${{ github.token }}
-        if: github.event_name != 'workflow_dispatch'
+      # weg ermee.  breaks patch releases, see https://github.com/OpenConext/OpenConext-attribute-aggregation/actions/runs/46844069963/job/143331750379
+      #- name: Build Changelog
+      #  id: changelog
+      #  uses: ardalanamini/auto-changelog@v5
+      #  with:
+      #    default-commit-type: New Features
+      #    github-token: ${{ github.token }}
+      #  if: github.event_name != 'workflow_dispatch'
 
       - name: Create release
         uses: softprops/action-gh-release@v3
