@@ -2,6 +2,10 @@
 
 Starting from version 5.0.0, we note changes and new features per release in this file.
 
+## 5.3.3
+
+- Upgrade to latest libraries of Spring Boot and Rest-Assured
+
 ## 5.3.1
 
 - Fix proxy-host lookup in resolveProxyHttpHost
