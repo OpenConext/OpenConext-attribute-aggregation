@@ -6,14 +6,16 @@ import aa.model.AccountType;
 import aa.model.ResourceNotFoundException;
 import aa.model.UnauthorizedException;
 import aa.repository.AccountRepository;
-import aa.shibboleth.FederatedUser;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
+import oidc.model.User;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.util.StringUtils;
@@ -64,12 +66,13 @@ public class AccountController {
 
     @GetMapping("/client/connect")
     public void connect(HttpServletResponse response,
-                        FederatedUser federatedUser,
+                        @AuthenticationPrincipal OidcUser oidcUser,
                         @RequestParam(value = "redirectUrl", required = false) String redirectUrl) throws IOException {
-        LOG.debug("Starting ORCID connection linking for {} with redirect {}", federatedUser.uid, redirectUrl);
+        User user = new User(oidcUser.getAttributes());
+        LOG.debug("Starting ORCID connection linking for {} with redirect {}", user.getSub(), redirectUrl);
         String state = String.format("redirect_url=%s&user_uid=%s",
                 StringUtils.hasText(redirectUrl) ? redirectUrl : "",
-                passwordEncoder.encode(federatedUser.uid));
+                passwordEncoder.encode(user.getSub()));
         String stateEncoded = URLEncoder.encode(state, "UTF-8");
         String uri = String.format("%s?client_id=%s&response_type=code&scope=/authenticate&redirect_uri=%s&state=%s",
                 orcidAuthorizationUri, orcidClientId, orcidRedirectUri, stateEncoded);
@@ -78,16 +81,17 @@ public class AccountController {
 
     @GetMapping("/redirect")
     public void redirect(HttpServletResponse response,
-                         FederatedUser federatedUser,
+                         @AuthenticationPrincipal OidcUser oidcUser,
                          @RequestParam("code") String code,
                          @RequestParam("state") String state) throws IOException {
-        LOG.debug("Redirect from ORCID for {} with code {} and state {}", federatedUser.uid, code, state);
+        User user = new User(oidcUser.getAttributes());
+        LOG.debug("Redirect from ORCID for {} with code {} and state {}", user.getSub(), code, state);
 
         MultiValueMap<String, String> params = UriComponentsBuilder.fromUriString("http://localhost?" + state).build().getQueryParams();
         String redirectUrl = params.getFirst("redirect_url");
         String encodedUserUid = params.getFirst("user_uid");
 
-        if (!passwordEncoder.matches(federatedUser.uid, encodedUserUid)) {
+        if (!passwordEncoder.matches(user.getSub(), encodedUserUid)) {
             throw new UnauthorizedException("Non matching user");
         }
 
@@ -106,8 +110,8 @@ public class AccountController {
         }
         String orcid = String.class.cast(responseEntity.getBody().get("orcid"));
 
-        Optional<Account> accountOptional = accountRepository.findByUrnIgnoreCaseAndAccountType(federatedUser.uid, AccountType.ORCID);
-        Account account = accountOptional.orElseGet(() -> new Account(federatedUser.uid, federatedUser.schacHomeOrganization, AccountType.ORCID));
+        Optional<Account> accountOptional = accountRepository.findByUrnIgnoreCaseAndAccountType(user.getSub(), AccountType.ORCID);
+        Account account = accountOptional.orElseGet(() -> new Account(user.getSub(), user.getSchacHomeOrganization(), AccountType.ORCID));
         account.setLinkedId(orcid.startsWith("http") ? orcid : "http://orcid.org/".concat(orcid));
 
         accountRepository.save(account);

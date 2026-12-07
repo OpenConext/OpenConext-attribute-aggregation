@@ -87,7 +87,20 @@ this condiguration to start the server application:
 `mvn spring-boot:run -Drun.jvmArguments="-Dspring.profiles.active=dev" -Dspring.config.name=application.dev`
 
 If you go to the [connected page](http://localhost:8080/aa/api/client/information.html?redirectUrl=https://www.google.com) you
-can link the dummy institutional user provided by the `MockShibbolethFilter` with an ORCID account.
+can link the dummy institutional user provided by the `LocalDevelopmentAuthenticationFilter` of the
+[openconext-oidc-client](https://github.com/OpenConext/openconext-oidc-client) library with an ORCID account. This
+filter is only active with the `test` or `mock` Spring profile.
+
+### [OpenID Connect](#openid-connect)
+
+The ORCID linking endpoints (`/aa/api/client/**` and `/aa/api/redirect`) are secured with OpenID Connect using the
+[openconext-oidc-client](https://github.com/OpenConext/openconext-oidc-client) library. Configure the Relying Party
+with the `spring.security.oauth2.client.registration.oidcng` and `spring.security.oauth2.client.provider.oidcng`
+properties in `application.yml`. The redirect URI to register at the OpenID Provider is
+`https://<host>/aa/api/login/oauth2/code/oidcng`.
+
+The `sub` claim is used as the identifier of the linked account, so the Relying Party must be configured with the
+unspecified (non-pairwise) subject type, so that `sub` contains the `urn:collab:person:...` identifier.
 
 If you don't specify a redirectUrl, then you will be redirected to the [information page](http://localhost:8080/aa/api/client/connected.html).
 

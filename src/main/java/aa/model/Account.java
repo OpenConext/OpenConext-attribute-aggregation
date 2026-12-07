@@ -50,6 +50,7 @@ public class Account {
         this.urn = urn;
         this.schacHome = schacHome;
         this.accountType = accountType;
+        this.created = Instant.now();
     }
 
 }

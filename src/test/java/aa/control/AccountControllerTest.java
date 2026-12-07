@@ -4,7 +4,6 @@ import aa.AbstractIntegrationTest;
 import aa.model.Account;
 import aa.model.AccountType;
 import aa.repository.AccountRepository;
-import aa.shibboleth.mock.MockShibbolethFilter;
 import com.github.tomakehurst.wiremock.junit.WireMockRule;
 import org.junit.Rule;
 import org.junit.Test;
@@ -50,6 +49,9 @@ public class AccountControllerTest extends AbstractIntegrationTest {
     @Value("${security.internal_password}")
     private String attributeAggregationPassword;
 
+    //The sub of the user authenticated by the oidc.security.LocalDevelopmentAuthenticationFilter
+    private static final String OIDC_USER_SUB = "urn:collab:person:example.com:super";
+
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
     @Test
@@ -69,7 +71,7 @@ public class AccountControllerTest extends AbstractIntegrationTest {
         stubFor(post(urlPathEqualTo("/token")).willReturn(aResponse()
                 .withBody("{\"orcid\": \"orcid\" }")
                 .withHeader("Content-Type", "application/json")));
-        String encoded = passwordEncoder.encode(MockShibbolethFilter.SAML2_USER);
+        String encoded = passwordEncoder.encode(OIDC_USER_SUB);
         given()
                 .config(newConfig().redirect(redirectConfig().followRedirects(false)))
                 .param("code", "123456")
@@ -80,11 +82,12 @@ public class AccountControllerTest extends AbstractIntegrationTest {
                 .statusCode(SC_MOVED_TEMPORARILY)
                 .header("Location", "http://example.org/redirect");
 
-        List<Account> accounts = accountRepository.findByUrnIgnoreCase("saml2_user.com");
+        List<Account> accounts = accountRepository.findByUrnIgnoreCase(OIDC_USER_SUB);
         assertEquals(1, accounts.size());
 
         Account account = accounts.get(0);
         assertEquals("http://orcid.org/orcid", account.getLinkedId());
+        assertEquals("example.com", account.getSchacHome());
         assertEquals(AccountType.ORCID, account.getAccountType());
     }
 

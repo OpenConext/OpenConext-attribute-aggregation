@@ -19,8 +19,8 @@ import static org.springframework.test.context.jdbc.SqlConfig.ErrorMode.FAIL_ON_
 import static org.springframework.test.context.jdbc.SqlConfig.TransactionMode.ISOLATED;
 
 /**
- * Override the @WebIntegrationTest annotation if you don't want to have mock shibboleth headers (e.g. you want to
- * impersonate EB or other identity).
+ * The "test" profile adds the oidc.security.LocalDevelopmentAuthenticationFilter, which authenticates a mock OIDC
+ * user for the ORCID linking endpoints. Override the @ActiveProfiles if you don't want that.
  */
 @RunWith(SpringRunner.class)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,

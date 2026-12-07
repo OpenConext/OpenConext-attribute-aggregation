@@ -4,6 +4,8 @@ server:
     session:
       timeout: 28800
   server-header:
+  # Needed to resolve {baseUrl} in the OIDC redirect-uri behind the reverse proxy
+  forward-headers-strategy: framework
 
 
 attribute_authorities_config_path: classpath:/attributeAuthorities.yml
@@ -35,6 +37,24 @@ pseudo:
   mail_postfix: surfconext.nl
 
 spring:
+  security:
+    oauth2:
+      client:
+        registration:
+          oidcng:
+            client-id: aa.test2.surfconext.nl
+            client-secret: secret
+            redirect-uri: "{baseUrl}/aa/api/login/oauth2/code/{registrationId}"
+            authorization-grant-type: "authorization_code"
+            scope: openid
+        provider:
+          oidcng:
+            authorization-uri: "https://connect.test2.surfconext.nl/oidc/authorize"
+            token-uri: "https://connect.test2.surfconext.nl/oidc/token"
+            user-info-uri: "https://connect.test2.surfconext.nl/oidc/userinfo"
+            jwk-set-uri: "https://connect.test2.surfconext.nl/oidc/certs"
+            user-name-attribute: sub
+            user-info-authentication-method: client_secret_basic
   jpa:
     open-in-view: false
   datasource:

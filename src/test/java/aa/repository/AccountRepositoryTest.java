@@ -2,7 +2,6 @@ package aa.repository;
 
 import aa.AbstractIntegrationTest;
 import aa.model.Account;
-import aa.shibboleth.mock.MockShibbolethFilter;
 import org.junit.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -17,7 +16,7 @@ public class AccountRepositoryTest extends AbstractIntegrationTest{
 
     @Test
     public void findByUrnIgnoreCase() throws Exception {
-        List<Account> accounts = accountRepository.findByUrnIgnoreCase(MockShibbolethFilter.SAML2_USER);
+        List<Account> accounts = accountRepository.findByUrnIgnoreCase("saml2_user.com");
         assertEquals(1, accounts.size());
     }
 

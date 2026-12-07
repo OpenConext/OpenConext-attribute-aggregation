@@ -1,15 +1,12 @@
 package aa.web;
 
-import aa.shibboleth.ShibbolethPreAuthenticatedProcessingFilter;
-import aa.shibboleth.ShibbolethUserDetailService;
-import aa.shibboleth.mock.MockShibbolethFilter;
+import oidc.security.CustomOidcUserService;
+import oidc.security.LocalDevelopmentAuthenticationFilter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
-import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -17,18 +14,18 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.password.NoOpPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.preauth.AbstractPreAuthenticatedProcessingFilter;
-import org.springframework.security.web.authentication.preauth.PreAuthenticatedAuthenticationProvider;
+import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
-import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.servlet.config.annotation.ContentNegotiationConfigurer;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
-
-import java.util.List;
 
 @Configuration
 @EnableWebSecurity
 public class WebSecurityConfigurer {
+
+    // Kept below /aa/api, so the OIDC login endpoints are reachable through the same reverse proxy paths
+    public static final String OAUTH2_AUTHORIZATION_BASE_URI = "/aa/api/oauth2/authorization";
+    public static final String OAUTH2_REDIRECT_BASE_URI = "/aa/api/login/oauth2/code/*";
 
     @Value("${api.lifecycle.username}")
     private String lifeCycleUserName;
@@ -49,29 +46,29 @@ public class WebSecurityConfigurer {
     }
 
     @Bean
-    public AuthenticationManager configureGlobal() {
-        PreAuthenticatedAuthenticationProvider authenticationProvider = new PreAuthenticatedAuthenticationProvider();
-        authenticationProvider.setPreAuthenticatedUserDetailsService(new ShibbolethUserDetailService());
-        return new ProviderManager(authenticationProvider);
-    }
-
-    @Bean
     public SecurityFilterChain orcidFilterChain(HttpSecurity http,
-                                                AuthenticationManager authenticationManager,
                                                 Environment environment) throws Exception {
         http
-            .securityMatcher("/aa/api/redirect", "/aa/api/client/**")
+            .securityMatcher("/aa/api/redirect", "/aa/api/client/**",
+                OAUTH2_AUTHORIZATION_BASE_URI + "/**", OAUTH2_REDIRECT_BASE_URI)
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
             .csrf(AbstractHttpConfigurer::disable)
-            .addFilterBefore(new ShibbolethPreAuthenticatedProcessingFilter(authenticationManager),
-                AbstractPreAuthenticatedProcessingFilter.class)
             .authorizeHttpRequests(auth -> auth
                 .anyRequest()
                 .authenticated()
+            )
+            .oauth2Login(oauth2Login -> oauth2Login
+                .authorizationEndpoint(authorization -> authorization
+                    .baseUri(OAUTH2_AUTHORIZATION_BASE_URI))
+                .redirectionEndpoint(redirection -> redirection.baseUri(OAUTH2_REDIRECT_BASE_URI))
+                .userInfoEndpoint(userInfo -> userInfo
+                    .oidcUserService(new CustomOidcUserService(oidcUser -> {
+                        //No user provisioning needed, accounts are created when an ORCID is linked
+                    })))
             );
         if (environment.acceptsProfiles(Profiles.of("test", "mock"))) {
-            //we can't use @Profile, because we need to add it before the real filter
-            http.addFilterBefore(new MockShibbolethFilter(), ShibbolethPreAuthenticatedProcessingFilter.class);
+            //Avoids an OIDC login for tests and local development
+            http.addFilterBefore(new LocalDevelopmentAuthenticationFilter(), AnonymousAuthenticationFilter.class);
         }
         return http.build();
     }
@@ -116,11 +113,6 @@ public class WebSecurityConfigurer {
 
     @Configuration
     public class MvcConfig implements WebMvcConfigurer {
-
-        @Override
-        public void addArgumentResolvers(List<HandlerMethodArgumentResolver> argumentResolvers) {
-            argumentResolvers.add(new FederatedUserHandlerMethodArgumentResolver());
-        }
 
         @Override
         public void configureContentNegotiation(ContentNegotiationConfigurer configurer) {
